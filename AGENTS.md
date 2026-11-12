@@ -111,6 +111,21 @@ Private methods should be at the bottom of the file, public at the top.
 - PRs labeled `bugfix` + `backport-to-stable` are automatically backported to `stable` — use only for bugs also present in `stable`.
 - Backporting a **schema change** permanently diverges `DB_SCHEMA_VERSION` between the branches and needs an extra dev-side guard migration; see `music_assistant/controllers/music/README.md`.
 
+## Upstream update policy
+
+Integrate only published official stable releases, including patch releases:
+
+- Query GitHub `/repos/music-assistant/server/releases/latest` first. Verify `draft=false` and `prerelease=false`, and resolve the release tag to its exact commit.
+- If release listings are needed, follow pagination. Never infer that stable releases do not exist from a page containing only nightlies.
+- A personal `.devN` suffix does not make the documented upstream stable base a development release.
+- Identify the fork's current upstream base from `docs/PERSONAL_FORK.md` and `docs/PERSONAL_CHANGELOG.md`, then compare them.
+- Ignore prereleases, betas, RCs, and commits not included in a published release.
+- Inspect GitHub remotely via available GitHub tools; use `Invoke-RestMethod` as a fallback. Do not `git fetch` unless explicitly requested.
+- If the latest stable is already integrated, report both versions and stop without analysis.
+- For a newer stable, reconcile docs/PERSONAL_FORK.md and docs/PERSONAL_CHANGELOG.md with the actual fork diff before proposing an integration strategy.
+- Keep update-check reports under 200 words. Analysis requests never authorize implementation or publication.
+- If release discovery fails, report the failure without guessing.
+
 ## Debugging
 
 MA stores its data in `$HOME/.musicassistant/`. When debugging locally:
