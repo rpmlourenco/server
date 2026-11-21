@@ -29,7 +29,11 @@ from pychromecast.controllers.media import (
 from pychromecast.controllers.multizone import MultizoneController
 from pychromecast.socket_client import CONNECTION_STATUS_CONNECTED, CONNECTION_STATUS_DISCONNECTED
 
-from music_assistant.constants import MASS_LOGO_ONLINE, VERBOSE_LOG_LEVEL
+from music_assistant.constants import (
+    CONF_ENTRY_HTTP_PROFILE_DEFAULT_2,
+    MASS_LOGO_ONLINE,
+    VERBOSE_LOG_LEVEL,
+)
 from music_assistant.helpers.util import is_valid_mac_address
 from music_assistant.models.player import DeviceInfo, Player, PlayerMedia
 
@@ -44,8 +48,9 @@ from .constants import (
     DASHBOARD_KEEPALIVE_SUFFIXES,
     MASS_APP_ID,
     SENDSPIN_CAST_APP_ID,
+    get_cast_output_codec_entry,
 )
-from .helpers import CastStatusListener, ChromecastInfo, http_profile_entry, is_google_device
+from .helpers import CastStatusListener, ChromecastInfo, is_google_device
 from .receiver_commands import MassCastCommandController
 
 if TYPE_CHECKING:
@@ -64,6 +69,9 @@ class ChromecastPlayer(Player):
     # a quit that is already on the wire cannot be recalled, so a receiver that
     # still reports our app is no longer proof that the session is usable
     app_quit_sent: bool = False
+    # whether the playback the receiver last reported was a Music Assistant session,
+    # taken while it plays: once it ends the receiver may no longer say what it played
+    _playing_own_session: bool = False
 
     def __init__(
         self,
@@ -150,16 +158,19 @@ class ChromecastPlayer(Player):
 
     async def get_config_entries(self) -> list[ConfigEntry]:
         """Return all (provider/player specific) Config Entries for the given player (if any)."""
+        output_codec_entry = get_cast_output_codec_entry(self.cast_info.model_name)
         if self.type == PlayerType.GROUP:
             return [
+                output_codec_entry,
                 *CAST_PLAYER_CONFIG_ENTRIES,
-                http_profile_entry(self.cast_info),
+                CONF_ENTRY_HTTP_PROFILE_DEFAULT_2,
                 CONF_ENTRY_SAMPLE_RATES_CAST_GROUP,
             ]
 
         return [
+            output_codec_entry,
             *CAST_PLAYER_CONFIG_ENTRIES,
-            http_profile_entry(self.cast_info),
+            CONF_ENTRY_HTTP_PROFILE_DEFAULT_2,
             CONF_ENTRY_SAMPLE_RATES_CAST,
         ]
 
@@ -392,40 +403,6 @@ class ChromecastPlayer(Player):
                     media_controller.send_message, data=queuedata, inc_session_id=True
                 )
 
-            if len(getattr(media_controller.status, "items", [])) < 2 and (
-                cmd_next_url := self.mass.streams.get_command_url(self.player_id, "next")
-            ):
-                # In flow mode, all queue tracks are sent to the player as continuous stream.
-                # add a special 'command' item to the queue
-                # this allows for on-player next buttons/commands to still work
-                msg = {
-                    "type": "QUEUE_INSERT",
-                    "mediaSessionId": media_controller.status.media_session_id,
-                    "items": [
-                        {
-                            "media": {
-                                "contentId": cmd_next_url,
-                                "customData": {
-                                    "uri": cmd_next_url,
-                                    "queue_item_id": cmd_next_url,
-                                },
-                                # must match the silence file the command url actually
-                                # serves: strict (vendor) cast stacks error out on a
-                                # contentType mismatch where Google's receiver is lenient
-                                "contentType": "audio/mpeg",
-                                "streamType": STREAM_TYPE_LIVE,
-                                "metadata": {},
-                            },
-                            "autoplay": True,
-                            "startTime": 0,
-                            "preloadTime": 0,
-                        }
-                    ],
-                }
-                await asyncio.to_thread(
-                    media_controller.send_message, data=msg, inc_session_id=True
-                )
-
         self.mass.create_task(update_flow_metadata())
 
     async def _launch_app(self) -> None:
@@ -631,6 +608,8 @@ class ChromecastPlayer(Player):
             return
 
         self._report_media_error(status, group_player)
+        if group_player is None:
+            self._restart_lost_stream(status)
 
         # pychromecast reports BUFFERING as 'playing', so a Cast group that underruns the
         # LIVE flow stream at EOF never goes idle. Treat that case as idle so the queue
@@ -686,6 +665,21 @@ class ChromecastPlayer(Player):
             status.content_id or "the loaded media",
         )
 
+    def _restart_lost_stream(self, status: MediaStatus) -> None:
+        """
+        Have the queue restart a stream the receiver gave up on while it played it.
+
+        :param status: Media status as reported by the receiver.
+        """
+        if (
+            status.player_is_idle
+            and status.idle_reason == "ERROR"
+            and self._attr_playback_state == PlaybackState.PLAYING
+            and status.content_id
+        ):
+            # nothing is queued on the receiver after a flow stream, so it stays idle otherwise
+            self.mass.streams.restart_lost_stream(status.content_id)
+
     def _update_playback_state(self, status: MediaStatus, is_playing: bool) -> None:
         """
         Apply the reported playback state, releasing the device once playback ended.
@@ -694,6 +688,8 @@ class ChromecastPlayer(Player):
         :param is_playing: Whether the receiver is really playing audio.
         """
         prev_state = self._attr_playback_state
+        if is_playing or status.player_is_paused:
+            self._playing_own_session = self._is_own_session(status)
         if is_playing:
             self._attr_playback_state = PlaybackState.PLAYING
             self.set_current_media(uri=status.content_id or "", clear_all=True)
@@ -709,11 +705,15 @@ class ChromecastPlayer(Player):
                 prev_state in (PlaybackState.PLAYING, PlaybackState.PAUSED)
                 and self.type != PlayerType.GROUP
                 and self.active_cast_group is None
+                and self._playing_own_session
             ):
                 # Playback that ends on its own never gets a stop command (the queue ran
                 # out, or an announcement finished), so without this the device would stay
                 # claimed forever. A cast group is left alone: quitting its app is what its
                 # power control does, and a group member follows the group's session.
+                # Playback another party cast through the Default Media Receiver is left
+                # to the receiver's own idle timeout: quitting it ends that party's session,
+                # and its next cast then has to start a new one, with the connect chime.
                 self._schedule_app_release()
 
     def _update_elapsed_time(self, status: MediaStatus, is_playing: bool) -> None:
@@ -947,3 +947,13 @@ class ChromecastPlayer(Player):
             self.mass.create_task(queue_command(queue.queue_id))
 
         self.mass.loop.call_soon_threadsafe(dispatch)
+
+    def _is_own_session(self, status: MediaStatus) -> bool:
+        """Return whether the running receiver app plays a Music Assistant session."""
+        if self.cc.app_id == MASS_APP_ID:
+            return True
+        if self.cc.app_id != APP_MEDIA_RECEIVER:
+            return False
+        # other apps cast through the Default Media Receiver too, so only our own stream
+        # (or nothing loaded yet, right after we launched it) makes the session ours
+        return not status.content_id or status.content_id.startswith(self.mass.streams.base_url)

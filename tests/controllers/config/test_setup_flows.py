@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import replace
@@ -207,6 +208,17 @@ async def test_zero_input_provider_immediate_finish(flow_mass: MusicAssistant) -
     assert raw_conf["setup_data"] == {}
     # no flow session was registered for the synthesized step
     assert not flow_mass.config._setup_flows
+
+
+async def test_adding_a_provider_leaves_onboarding_open(flow_mass: MusicAssistant) -> None:
+    """Onboarding completes when the wizard says so, not when the first provider is added."""
+    assert not flow_mass.config.onboard_done
+    with patch.object(flow_mass, "load_provider_config", AsyncMock()):
+        await flow_mass.config._create_provider_instance(FAKE_DOMAIN, {})
+
+    assert not flow_mass.config.onboard_done
+    await flow_mass.config.set_onboard_complete()
+    assert flow_mass.config.onboard_done
 
 
 class _FlowlessProvider(MusicProvider):
@@ -1746,7 +1758,8 @@ async def test_spotify_flow_hosted_bounce_roundtrip(
         assert "accounts.spotify.com/authorize" in step.url
         # the fixed hosted redirect is used, with the local callback carried in `state`
         assert "music-assistant.io%2Fcallback" in step.url
-        assert step.flow_id in step.url
+        state = parse_qs(urlsplit(step.url).query)["state"][0]
+        assert step.flow_id in base64.urlsafe_b64decode(state + "=" * (-len(state) % 4)).decode()
         session = flow_mass.config._setup_flows[step.flow_id].session
         await _fire_callback(flow_mass, step.flow_id, "code=auth_code&state=xyz")
         # playback needs an explicit backend choice; stay on librespot here

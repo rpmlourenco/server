@@ -1,5 +1,17 @@
 # Personal Music Assistant changelog
 
+## 2.10.13.dev1
+
+- Integrate official stable 2.10.13 and all intervening stable patches; use the
+  exact official 2.10.13 container base.
+- Preserve local-edition identity, safe album refresh, local FLAC recommendations,
+  combined Similar Tracks, Sonos HTTPS artwork, precomputed analysis sidecars,
+  offline CPU/CUDA support, Sonic reconciliation, one-second metadata pacing,
+  complete background scans and synchronous single-track playlist additions.
+- Retain upstream asynchronous tag probing and ReplayGain parsing, duplicate-album
+  performance improvements, Sonos grouping recovery and Smart Fades download retries.
+- Preserve both the upstream model-download regression and the personal CPU/CUDA tests.
+
 ## 2.10.9.dev1
 
 - Integrate official stable 2.10.9 and use its exact container base.
