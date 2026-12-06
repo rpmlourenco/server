@@ -9,14 +9,14 @@ container is built, and how future upstream upgrades must be handled.
 Current personal version:
 
 ```text
-2.10.13.dev1
+2.10.15.dev1
 ```
 
 Upstream base:
 
 ```text
-Music Assistant 2.10.13
-61cbb98981aa53685fc026905f5caa762462680c
+Music Assistant 2.10.15
+34a324d2bd8b4d3c27b7998d4d42d665074bf957
 ```
 
 The `2.10.5.dev2` code was rebuilt from the official 2.10.5 commit as a clean base
@@ -56,6 +56,9 @@ and retaining upstream Sonic media-type filtering and playback/queue fixes.
 patches, while retaining all personal functionality. Upstream asynchronous tag probing,
 metadata duplicate-album performance, Sonos grouping recovery and Smart Fades model-download
 retries are preserved alongside the personal patches.
+`2.10.15.dev1` integrates official stable 2.10.15 and the intervening 2.10.14 fixes.
+Lazy provider exports retain the official auto_setup overloads. Official Smart Fades
+hardware gating and filesystem self-titled album/CUE fixes remain in place.
 Published versions use Git tags and matching container/add-on versions; they do not
 require new branches. Temporary development branches are merged into `main` after
 validation. GitHub's default branch and local tracking/comparison base must be `main`.
@@ -67,7 +70,7 @@ add-on catalog. Never overwrite a numbered release tag to deliver new code.
 The personal ARM64 image is published as:
 
 ```text
-ghcr.io/rpmlourenco/server:2.10.13.dev1
+ghcr.io/rpmlourenco/server:2.10.15.dev1
 ```
 
 ## Design principles
@@ -536,7 +539,7 @@ fork.
 `Dockerfile.personal` starts from the exact official stable image:
 
 ```dockerfile
-ARG UPSTREAM_VERSION=2.10.13
+ARG UPSTREAM_VERSION=2.10.15
 FROM ghcr.io/music-assistant/server:${UPSTREAM_VERSION}
 ```
 
@@ -591,30 +594,35 @@ ghcr.io/rpmlourenco/server:<personal-version>
 
 ## Current modified production files
 
-Relative to official 2.10.13, the current fork modifies these runtime files:
+Relative to official 2.10.15, the current fork modifies these runtime files:
 
 ```text
 music_assistant/constants.py
 music_assistant/controllers/metadata/controller.py
 music_assistant/controllers/music/controller.py
+music_assistant/controllers/music/media/playlists.py
 music_assistant/controllers/music/media/tracks.py
+music_assistant/controllers/player_queues/controller.py
 music_assistant/controllers/streams/audio_analysis.py
 music_assistant/controllers/streams/controller.py
+music_assistant/controllers/streams/smart_fades/models.py
 music_assistant/controllers/streams/strings.json
 music_assistant/helpers/audio_analysis_sidecar.py
 music_assistant/helpers/offline_audio_analysis.py
 music_assistant/helpers/tags.py
-music_assistant/providers/audio_analysis_versions.py
 music_assistant/models/__init__.py
 music_assistant/models/audio_analysis.py
-music_assistant/controllers/streams/smart_fades/models.py
-music_assistant/providers/smart_fades/helpers.py
+music_assistant/providers/audio_analysis_versions.py
 music_assistant/providers/filesystem_local/__init__.py
-music_assistant/providers/loudness_analysis/provider.py
 music_assistant/providers/lastfm_recommendations/__init__.py
 music_assistant/providers/lastfm_recommendations/parsers.py
+music_assistant/providers/loudness_analysis/provider.py
+music_assistant/providers/smart_fades/helpers.py
 music_assistant/providers/smart_fades/provider.py
 music_assistant/providers/sonic_analysis/__init__.py
+music_assistant/providers/sonic_similarity/clap_index.py
+music_assistant/providers/sonic_similarity/provider.py
+music_assistant/providers/sonic_similarity/strings.json
 music_assistant/providers/sonos/const.py
 music_assistant/providers/sonos/player.py
 music_assistant/providers/sonos/provider.py

@@ -1,5 +1,18 @@
 # Personal Music Assistant changelog
 
+## 2.10.15.dev1
+
+- Integrate official stable 2.10.15, including 2.10.14, and use its exact image base.
+- Preserve all personal edition/album protections, FLAC recommendations, combined
+  Similar Tracks, Sonos HTTPS artwork, analysis sidecars, offline CPU/CUDA support,
+  Sonic reconciliation, one-second metadata pacing, complete background scans and
+  synchronous single-track playlist additions.
+- Combine lazy provider exports with official auto_setup type overloads, keeping
+  standalone offline imports and the official Smart Fades hardware setup policy.
+- Retain official self-titled album folders, multi-file CUE handling, WiiM seek,
+  WebDAV setup and SoundCloud token-refresh fixes.
+- Validate the complete filesystem suites alongside the existing personal checks.
+
 ## 2.10.13.dev1
 
 - Integrate official stable 2.10.13 and all intervening stable patches; use the

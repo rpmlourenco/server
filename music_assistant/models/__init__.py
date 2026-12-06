@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from importlib import import_module
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, overload
 
 if TYPE_CHECKING:
     from music_assistant_models.config_entries import ConfigEntry, ConfigValueType, ProviderConfig
@@ -54,11 +54,39 @@ class ProviderModuleType(Protocol):
     """Return the (base) features supported by this Provider."""
     SUPPORTED_FEATURES: set[ProviderFeature]
 
+    @overload
     @staticmethod
     async def setup(
         mass: MusicAssistant, manifest: ProviderManifest, config: ProviderConfig
+    ) -> ProviderInstanceType: ...
+
+    @overload
+    @staticmethod
+    async def setup(
+        mass: MusicAssistant,
+        manifest: ProviderManifest,
+        config: ProviderConfig,
+        *,
+        auto_setup: bool,
+    ) -> ProviderInstanceType: ...
+
+    @staticmethod
+    async def setup(
+        mass: MusicAssistant,
+        manifest: ProviderManifest,
+        config: ProviderConfig,
+        *,
+        auto_setup: bool = False,
     ) -> ProviderInstanceType:
-        """Initialize provider(instance) with given configuration."""
+        """
+        Initialize provider(instance) with given configuration.
+
+        :param mass: The MusicAssistant instance.
+        :param manifest: Manifest of the provider domain.
+        :param config: Config of the provider instance to create.
+        :param auto_setup: First-boot setup of a default provider, only passed to a setup()
+            that declares it; raise UnsupportedSystemError to refuse it.
+        """
         raise NotImplementedError
 
     @staticmethod
