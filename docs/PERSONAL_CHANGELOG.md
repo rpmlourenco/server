@@ -1,5 +1,12 @@
 # Personal Music Assistant changelog
 
+## 2.10.16.dev1
+
+- Integrate the official Music Assistant 2.10.16 security patch, and build from
+  the exact official 2.10.16 image so the patched JSON dependencies are included.
+- Preserve all personal runtime overlays, including FLAC editions, analysis
+  sidecars and Sonos HTTPS artwork.
+
 ## 2.10.15.dev1
 
 - Integrate official stable 2.10.15, including 2.10.14, and use its exact image base.
