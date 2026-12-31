@@ -280,6 +280,7 @@ async def test_a_partly_successful_add_retried_as_a_task_adds_nothing_twice(
     with _with_provider(mass, provider):
         playlist = await _library_playlist(mass)
         task = await mass.music.playlists.add_playlist_tracks(playlist.item_id, _uris("t3", "t4"))
+        assert not isinstance(task, list)  # Bulk additions always return a retryable task.
         await _wait_for(lambda: mass.tasks.get_task(task.id).status == TaskStatus.PARTIAL_SUCCESS)
         provider.refused = set()
         mass.tasks.retry_task(task.id)
