@@ -11,8 +11,7 @@ from typing import TYPE_CHECKING
 from music_assistant_models.config_entries import ConfigEntry
 from music_assistant_models.enums import ConfigEntryType, MediaType
 
-from music_assistant.constants import LOUDNESS_MEASUREMENT_MIN_LUFS
-from music_assistant.controllers.streams.audio_analysis import PROVIDER_LOUDNESS_DOMAIN
+from music_assistant.constants import LOUDNESS_MEASUREMENT_MIN_LUFS, PROVIDER_LOUDNESS_DOMAIN
 from music_assistant.helpers.audio import parse_ebur128_metrics
 from music_assistant.helpers.datetime import utc
 from music_assistant.helpers.ffmpeg import FFMpeg

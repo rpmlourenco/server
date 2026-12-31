@@ -40,6 +40,7 @@ from music_assistant.constants import (
     LOUDNESS_MEASUREMENT_MIN_LUFS,
     MASS_LOGGER_NAME,
 )
+from music_assistant.constants import PROVIDER_LOUDNESS_DOMAIN as PROVIDER_LOUDNESS_DOMAIN  # noqa: PLC0414 - public export
 from music_assistant.controllers.streams.audio_analysis_codec import (
     decode,
     decode_extra_data,
@@ -70,9 +71,6 @@ from music_assistant.models.audio_analysis_provider import (
 from music_assistant.models.music_provider import MusicProvider
 
 LOUDNESS_ANALYSIS_DOMAIN = "loudness_analysis"
-# Virtual AA domain for loudness supplied by music providers (tags, ReplayGain). No AA
-# provider backs it, so it bypasses the provider-availability gate when merging rows.
-PROVIDER_LOUDNESS_DOMAIN = "provider_loudness"
 # Playback normalization prefers provider-supplied loudness over the builtin measurement.
 LOUDNESS_PROVIDER_PRIORITY = (PROVIDER_LOUDNESS_DOMAIN, LOUDNESS_ANALYSIS_DOMAIN)
 SMART_FADES_ANALYSIS_DOMAIN = "smart_fades"

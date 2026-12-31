@@ -282,6 +282,9 @@ CONF_PROTOCOL_CATEGORY_PREFIX: Final[str] = "protocol"
 CONF_PLUGIN_KEY_SPLITTER: Final[str] = "||plugin||"
 CONF_DEFAULT_PROVIDERS_SETUP: Final[str] = "default_providers_setup"
 CONF_BACKGROUND_SCAN_CONCURRENCY: Final[str] = "background_scan_concurrency"
+# Virtual AA domain for loudness supplied by music providers (tags, ReplayGain). No AA
+# provider backs it, so it bypasses the provider-availability gate when merging rows.
+PROVIDER_LOUDNESS_DOMAIN: Final[str] = "provider_loudness"
 CONF_PRECOMPUTED_ANALYSIS_FALLBACK: Final[str] = "precomputed_analysis_fallback"
 
 # Tri-state option VALUES for per-queue settings that can follow the global (queue controller)
