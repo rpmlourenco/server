@@ -1617,9 +1617,10 @@ async def test_saved_queue_is_looked_up_on_the_sources_of_the_user_that_saves_it
     _queue(ctrl, _external_track(RECORDING_IDS[1]))
     set_current_user(MEMBER)
 
-    failures = await _save(ctrl, music, playlist)
-
-    assert failures == []
+    # Single-item saves finish under the caller's permissions without a queued task.
+    handlers = _captured_tasks(music)
+    assert await ctrl.add_to_playlist(QUEUE_ID, playlist.item_id) == []
+    assert handlers == []
     assert _saved(playlist_provider) == ["found1"]
     assert _requests(theirs) == 0
     mine.get_track_by_external_id.assert_awaited_once()
