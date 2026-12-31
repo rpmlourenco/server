@@ -3379,6 +3379,13 @@ class LocalFileSystemProvider(MusicProvider):
                 album_tracks = await self.mass.music.albums.tracks(album_id, "library", limit=1)
             if not album_tracks:
                 await self.mass.music.albums.remove_item_from_library(album_id)
+            else:
+                # A separately imported edition loses its last track mapping on a move.
+                # That bypasses TracksController._after_provider_mapping_removed, but
+                # the surviving album can still point to the old folder and artist.
+                await self.mass.music.albums.remove_missing_provider_mappings(
+                    album_id, self.instance_id
+                )
         # check if any artists need to be cleaned up
         for artist_id in artist_ids:
             artist_albums = await self.mass.music.artists.albums(artist_id, "library", limit=1)

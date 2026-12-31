@@ -6,6 +6,8 @@
   remaster preferences and improvements to Sonos, AirPlay and Spotify.
 - Keep edition-aware local imports and album refresh checks with source visibility
   and title/artist validation. Use the upstream release-track parser.
+- Recheck surviving album mappings after deleting a separate local copy, so a
+  folder rename does not leave the old album artist attached.
 - Merge similar tracks before pagination and keep single additions synchronous
   with the requesting user's permissions.
 - Adapt Sonic reconciliation to the dedicated analysis database, preserve FLAC
