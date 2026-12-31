@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import pathlib
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -60,3 +61,31 @@ def test_explicit_cuda_does_not_silently_fall_back_to_cpu() -> None:
         pytest.raises(RuntimeError, match="CUDA was requested"),
     ):
         runner._resolve_torch_device()
+
+
+@pytest.mark.asyncio
+async def test_offline_loudness_measures_once_without_server(tmp_path: pathlib.Path) -> None:
+    """Measure a synthetic FLAC without player settings or a server database."""
+    audio = tmp_path / "noise.flac"
+    process = await asyncio.create_subprocess_exec(
+        "ffmpeg",
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "anoisesrc=d=15:a=0.1:seed=123",
+        "-ac",
+        "2",
+        "-sample_fmt",
+        "s16",
+        str(audio),
+    )
+    assert await process.wait() == 0
+    before = await asyncio.to_thread(audio.read_bytes)
+    runner = OfflineAudioAnalysisRunner(("loudness_analysis",))
+    first = await runner.analyze_file(audio)
+    assert first.analyzed == ["loudness_analysis"], first.errors
+    second = await runner.analyze_file(audio)
+    assert second.reused == ["loudness_analysis"]
+    assert await asyncio.to_thread(audio.read_bytes) == before

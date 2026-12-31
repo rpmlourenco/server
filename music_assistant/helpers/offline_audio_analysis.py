@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import time
+from collections.abc import AsyncGenerator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,6 +64,16 @@ class OfflineAnalysisResult:
     elapsed_seconds: float
 
 
+async def _read_local_flac(path: Path) -> AsyncGenerator[bytes]:
+    """Pipe Windows files to FFmpeg so drive letters are never parsed as URL schemes."""
+    source = await asyncio.to_thread(path.open, "rb")
+    try:
+        while chunk := await asyncio.to_thread(source.read, 256 * 1024):
+            yield chunk
+    finally:
+        await asyncio.to_thread(source.close)
+
+
 class _OfflineAnalysisController:
     """Minimal controller surface used by provider offload helpers."""
 
@@ -70,6 +81,11 @@ class _OfflineAnalysisController:
         self.analysis_semaphore = None
         self.analysis_solo_lock = None
         self.analysis_executor = None
+
+    @staticmethod
+    async def get_audio_analysis(*_args: Any, **_kwargs: Any) -> None:
+        """Offline files have no server database or provider-supplied loudness."""
+        return
 
     @staticmethod
     def playback_active() -> bool:
@@ -81,7 +97,11 @@ class _OfflineMass:
 
     def __init__(self) -> None:
         self.cache = None
-        self.streams = SimpleNamespace(audio_analysis=_OfflineAnalysisController())
+        # Explicit offline measurement is independent of any player's normalization policy.
+        self.streams = SimpleNamespace(
+            audio_analysis=_OfflineAnalysisController(),
+            audio=SimpleNamespace(volume_normalization_applies=lambda _details: True),
+        )
         self.config = SimpleNamespace(get=lambda *_args, **_kwargs: {})
 
     @staticmethod
@@ -240,7 +260,7 @@ class OfflineAudioAnalysisRunner:
             )
             try:
                 async for chunk in get_ffmpeg_stream(
-                    str(path),
+                    _read_local_flac(path) if sys.platform == "win32" else str(path),
                     input_format,
                     pcm_format,
                     chunk_size=bytes_per_second,

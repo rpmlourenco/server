@@ -303,10 +303,14 @@ async def test_renamed_album_drops_the_old_artist(
     """A whole album moved and retagged leaves only the new artist and folder in the library."""
     moved = [_fs_track(NEW, NEW, 1), _fs_track(NEW, NEW, 2)]
     provider = _disk_provider(mass, tmp_path, moved)
-    old_ids = [
+    all_ids = [
         (await mass.music.tracks.add_item_to_library(track)).item_id
         for track in (_fs_track(OLD, OLD, 1), _fs_track(OLD, OLD, 2), *moved)
-    ][:2]
+    ]
+    # No native provider was available at import to confirm the previous edition.
+    # A moved file therefore keeps its own identity when the old mapping disappears.
+    old_ids, moved_ids = all_ids[:2], all_ids[2:]
+    assert len(set(all_ids)) == 4
 
     with (
         patch.object(mass, "get_provider", return_value=provider),
@@ -318,6 +322,9 @@ async def test_renamed_album_drops_the_old_artist(
             await provider._process_orphaned_albums_and_artists()
 
     for track_id in old_ids:
+        with pytest.raises(MediaNotFoundError):
+            await mass.music.tracks.get_library_item(track_id)
+    for track_id in moved_ids:
         track = await mass.music.tracks.get_library_item(track_id)
         assert {x.name for x in track.artists} == {NEW}
         assert track.album

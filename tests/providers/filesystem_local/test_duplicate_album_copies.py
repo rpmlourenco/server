@@ -40,10 +40,22 @@ async def test_a_changed_file_keeps_the_copy_in_another_folder(
     library.change("B/Album/02.mp3", artist="Artist", album="Album", title="Song 2", track="2")
     await _sync(provider, library)
 
-    assert await _files_per_track(mass) == {
-        f"Song {number}": [f"A/Album/0{number}.mp3", f"B/Album/0{number}.mp3"]
+    # The personal fork keeps unverified editions in different folders separate.
+    # Keying by title here would silently drop one of the two library rows.
+    copies = [
+        (
+            track.name,
+            sorted(
+                x.item_id for x in track.provider_mappings if x.provider_instance == INSTANCE_ID
+            ),
+        )
+        for track in await mass.music.tracks.library_items()
+    ]
+    assert sorted(copies) == sorted(
+        (f"Song {number}", [f"{folder}/Album/0{number}.mp3"])
         for number in (1, 2, 3)
-    }
+        for folder in ("A", "B")
+    )
     assert await _sync(provider, library) == []
 
 

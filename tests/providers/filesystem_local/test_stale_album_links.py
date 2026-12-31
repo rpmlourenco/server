@@ -186,6 +186,8 @@ async def test_get_album_of_a_file_without_album_tag_is_not_found() -> None:
     provider = LocalFileSystemProvider.__new__(LocalFileSystemProvider)
     provider.config = MagicMock()
     provider.config.instance_id = FS_INSTANCE
+    provider.mass = MagicMock()
+    provider.mass.music.albums.get_library_item_by_prov_id = AsyncMock(return_value=None)
     provider._album_folder_exists = AsyncMock(return_value=True)  # type: ignore[method-assign]
 
     async def _tracks(_album_id: str) -> AsyncGenerator[Track]:

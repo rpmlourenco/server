@@ -66,7 +66,10 @@ tags. The local edition policy runs alongside upstream title and artist safeguar
 The official remaster option is independent of the additional local release checks.
 Similar Tracks combines visible providers before listing filters, sorting and pagination.
 Sonic tracks replacements in the separate analysis database. Sonos Cloud Queue now
-has a dedicated module. Windows offline analysis avoids importing POSIX-only helpers.
+has a dedicated module. Windows offline analysis streams local FLAC bytes to FFmpeg to avoid interpreting a
+drive letter as a URL scheme. Offline loudness measurement runs without player settings
+or a provider database. A synthetic FLAC regression verifies analysis, reuse and
+unchanged source bytes.
 
 Published versions use Git tags and matching container/add-on versions; they do not
 require new branches. Temporary development branches are merged into `main` after

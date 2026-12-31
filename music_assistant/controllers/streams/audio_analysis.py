@@ -40,7 +40,9 @@ from music_assistant.constants import (
     LOUDNESS_MEASUREMENT_MIN_LUFS,
     MASS_LOGGER_NAME,
 )
-from music_assistant.constants import PROVIDER_LOUDNESS_DOMAIN as PROVIDER_LOUDNESS_DOMAIN  # noqa: PLC0414 - public export
+from music_assistant.constants import (
+    PROVIDER_LOUDNESS_DOMAIN as PROVIDER_LOUDNESS_DOMAIN,  # noqa: PLC0414 - public export
+)
 from music_assistant.controllers.streams.audio_analysis_codec import (
     decode,
     decode_extra_data,
