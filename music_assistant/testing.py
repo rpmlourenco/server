@@ -91,8 +91,17 @@ async def full_mass_context(
     mock_zc = _create_mock_zeroconf()
     mock_browser = NonCallableMagicMock()  # Use NonCallable to avoid api_cmd issues
 
+    # Stable builds probe the mDNS hostname. The native resolver requires a real
+    # DNSCache, so simulate an unanswered probe alongside the mocked transport.
+    resolver = MagicMock()
+    resolver.async_request = AsyncMock(return_value=False)
+    resolver.addresses_by_version.return_value = []
     with (
         use_ephemeral_server_ports(),
+        patch(
+            "music_assistant.controllers.discovery.controller.AddressResolver",
+            return_value=resolver,
+        ),
         patch(
             "music_assistant.controllers.discovery.controller.AsyncZeroconf",
             return_value=mock_zc,
