@@ -150,7 +150,7 @@ class OfflineAudioAnalysisRunner:
         if analyzed:
             try:
                 await asyncio.to_thread(write_audio_analysis_sidecar, path, analyzed)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
                 errors["sidecar_write"] = str(err)
                 analyzed = {}
 
@@ -171,7 +171,7 @@ class OfflineAudioAnalysisRunner:
         errors: dict[str, str] = {}
         try:
             tags = await async_parse_tags(str(path), path.stat().st_size, require_duration=True)
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
             return {}, {"source": str(err)}
         if tags.format.lower() != "flac":
             return {}, {"source": f"expected FLAC, got {tags.format}"}
@@ -209,7 +209,7 @@ class OfflineAudioAnalysisRunner:
         for domain in domains:
             try:
                 provider = await self._get_ready_provider(domain)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
                 errors[domain] = f"provider initialization failed: {err}"
                 continue
             maximum = provider.max_analysis_duration
@@ -224,7 +224,7 @@ class OfflineAudioAnalysisRunner:
             )
             try:
                 accepted = await provider._start_analysis(session_id, streamdetails, pcm_format)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
                 provider._sessions.pop(session_id, None)
                 errors[domain] = str(err)
                 continue
@@ -248,11 +248,11 @@ class OfflineAudioAnalysisRunner:
                     for domain, provider in tuple(active.items()):
                         try:
                             await provider.process_pcm_chunk(session_id, chunk)
-                        except Exception as err:
+                        except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
                             errors[domain] = str(err)
                             await provider.cancel(session_id)
                             active.pop(domain, None)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
                 for domain, provider in active.items():
                     errors[domain] = f"source decode failed: {err}"
                     await provider.cancel(session_id)
@@ -264,7 +264,7 @@ class OfflineAudioAnalysisRunner:
                 analysis = await provider._finalize(session_id)
             except AudioAnalysisError as err:
                 errors[domain] = err.reason
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
                 errors[domain] = str(err)
             else:
                 if analysis is None:
@@ -382,7 +382,7 @@ async def _run_manifest(args: argparse.Namespace) -> int:
         async with semaphore:
             try:
                 result = await runner.analyze_file(path, force=args.force, dry_run=args.dry_run)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - isolate offline provider and file failures
                 result = OfflineAnalysisResult(
                     path=str(path),
                     status="ERROR",

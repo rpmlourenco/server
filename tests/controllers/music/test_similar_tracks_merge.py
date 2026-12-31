@@ -16,7 +16,9 @@ from music_assistant.models.music_provider import MusicProvider
 
 def _track(name: str, provider: str = "library", version: str = "") -> Track:
     return Track(
-        item_id=name + version,
+        item_id=str(int.from_bytes((name + version).encode()))
+        if provider == "library"
+        else name + version,
         provider=provider,
         name=name,
         version=version,
@@ -30,6 +32,8 @@ def _track(name: str, provider: str = "library", version: str = "") -> Track:
 
 def _controller() -> TracksController:
     mass = MagicMock()
+    mass.cache.get = AsyncMock(return_value=None)
+    mass.cache.set = AsyncMock()
     mass.get_provider.return_value = None
     mass.get_providers_supporting_feature.return_value = []
     return TracksController(mass)
@@ -175,7 +179,7 @@ async def test_music_provider_called_once_for_multiple_seed_mappings() -> None:
     provider.instance_id = "music"
     provider.available = True
     provider.supported_features = {ProviderFeature.SIMILAR_TRACKS}
-    cast("MagicMock", controller.mass).get_provider.return_value = provider
+    cast("MagicMock", controller.mass).music.get_visible_provider.return_value = provider
     with (
         patch.object(controller, "get", AsyncMock(return_value=seed)),
         patch.object(
@@ -190,9 +194,21 @@ async def test_music_provider_called_once_for_multiple_seed_mappings() -> None:
 
 
 @pytest.mark.asyncio
-async def test_zero_limit_does_not_request_providers() -> None:
-    """An empty requested list does not trigger any provider/API requests."""
+async def test_zero_limit_returns_all_results() -> None:
+    """The 2.11 listing API uses zero for all available results."""
     controller = _controller()
-    with patch.object(controller, "get", AsyncMock()) as get:
-        assert await controller.similar_tracks("seed", "library", limit=0) == []
-    get.assert_not_called()
+    cast("MagicMock", controller.mass).get_providers_supporting_feature.return_value = [
+        MagicMock(instance_id="sonic")
+    ]
+    with (
+        patch.object(controller, "get", AsyncMock(return_value=_track("Seed"))),
+        patch.object(
+            controller,
+            "_get_similar_tracks_from_provider",
+            AsyncMock(return_value=([_track("Song")], None)),
+        ),
+    ):
+        assert [
+            x.name
+            for x in await controller.similar_tracks("seed", "library", limit=0, allow_lookup=True)
+        ] == ["Song"]

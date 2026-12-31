@@ -56,7 +56,7 @@ class TestPeriodicRefresh:
         """No count or max-id delta means no rebuild calls and the token stays put."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (42, 100)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 42, "max_id": 100}]
         )
         plugin._rebuild_search_index = AsyncMock()
@@ -75,7 +75,7 @@ class TestPeriodicRefresh:
         """A tick that lands during a running build neither counts rows nor starts a second scan."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (0, 0)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 42, "max_id": 42}]
         )
         plugin._rebuild_search_index = AsyncMock()
@@ -84,7 +84,7 @@ class TestPeriodicRefresh:
         async with plugin._rebuild_lock:
             await plugin._periodic_refresh()
 
-        mock_mass.music.database.get_rows_from_query.assert_not_awaited()
+        mock_mass.streams.audio_analysis.database.get_rows_from_query.assert_not_awaited()
         plugin._rebuild_search_index.assert_not_awaited()
         plugin._rebuild_clap_index_from_database.assert_not_awaited()
 
@@ -101,14 +101,16 @@ class TestPeriodicRefresh:
             await release_count.wait()
             return [{"row_count": 5, "max_id": 5}]
 
-        mock_mass.music.database.get_rows_from_query = AsyncMock(side_effect=_blocked_count)
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
+            side_effect=_blocked_count
+        )
         plugin._rebuild_clap_index_from_database = AsyncMock()
 
         startup = asyncio.create_task(plugin._rebuild_indexes())
         await asyncio.sleep(0)  # the startup build is now parked in its row count
         await asyncio.wait_for(plugin._periodic_refresh(), timeout=1)
 
-        assert mock_mass.music.database.get_rows_from_query.await_count == 1
+        assert mock_mass.streams.audio_analysis.database.get_rows_from_query.await_count == 1
         release_count.set()
         await startup
         assert plugin._last_seen_analysis_state == (5, 5)
@@ -121,7 +123,7 @@ class TestPeriodicRefresh:
         """Traits ok, Character fails: the next tick retries Character alone and clears the error."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (0, 0)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 10, "max_id": 10}]
         )
         # Real _rebuild_search_index runs end-to-end (iter_merged is empty) and
@@ -150,7 +152,7 @@ class TestPeriodicRefresh:
         """Row count grew → both indexes rebuild; the real _rebuild_search_index bumps the counter."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (10, 20)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 15, "max_id": 25}]
         )
         # Real _rebuild_search_index runs end-to-end (iter_merged is empty) and
@@ -169,7 +171,7 @@ class TestPeriodicRefresh:
         """Defensive: a row-count drop also triggers rebuild (handles future deletes)."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (50, 100)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 40, "max_id": 100}]
         )
         plugin._rebuild_clap_index_from_database = AsyncMock()
@@ -186,7 +188,7 @@ class TestPeriodicRefresh:
         """A higher max id detects replacement rows even when the count is unchanged."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (50, 100)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 50, "max_id": 120}]
         )
         plugin._rebuild_clap_index_from_database = AsyncMock()
@@ -203,7 +205,7 @@ class TestPeriodicRefresh:
         """A failing 18-dim rebuild leaves the counter untouched so the next tick retries."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (10, 20)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 15, "max_id": 25}]
         )
         # _rebuild_search_index raises → _safe_rebuild swallows into _last_rebuild_error
@@ -223,7 +225,9 @@ class TestPeriodicRefresh:
         """If the state query itself fails, skip the tick — no rebuild attempted."""
         plugin = make_plugin(clap_enabled=True)
         plugin._last_seen_analysis_state = (10, 20)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(side_effect=RuntimeError("oops"))
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
+            side_effect=RuntimeError("oops")
+        )
         plugin._rebuild_search_index = AsyncMock()
         plugin._rebuild_clap_index_from_database = AsyncMock()
 
@@ -240,7 +244,7 @@ class TestPeriodicRefresh:
         """When CLAP isn't configured, only 18-dim is rebuilt."""
         plugin = make_plugin()  # clap_enabled=False → _clap_index stays None
         plugin._last_seen_analysis_state = (0, 0)
-        mock_mass.music.database.get_rows_from_query = AsyncMock(
+        mock_mass.streams.audio_analysis.database.get_rows_from_query = AsyncMock(
             return_value=[{"row_count": 5, "max_id": 5}]
         )
         plugin._rebuild_clap_index_from_database = AsyncMock()

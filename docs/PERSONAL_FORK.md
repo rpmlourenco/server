@@ -9,14 +9,14 @@ container is built, and how future upstream upgrades must be handled.
 Current personal version:
 
 ```text
-2.10.16.dev1
+2.11.3.dev1
 ```
 
 Upstream base:
 
 ```text
-Music Assistant 2.10.16
-6a730449f3b740f506fd8577c326f92f4dddcf1c
+Music Assistant 2.11.3
+b219a61c03eba898622533daacf8b08ea3f55b51
 ```
 
 The `2.10.5.dev2` code was rebuilt from the official 2.10.5 commit as a clean base
@@ -61,18 +61,25 @@ Lazy provider exports retain the official auto_setup overloads. Official Smart F
 hardware gating and filesystem self-titled album/CUE fixes remain in place.
 `2.10.16.dev1` integrates the official 2.10.16 security patch without changing
 personal runtime overlays, and builds on the official 2.10.16 image.
+`2.11.3.dev1` uses the official release-track parser, with a guard for ambiguous legacy
+tags. The local edition policy runs alongside upstream title and artist safeguards.
+The official remaster option is independent of the additional local release checks.
+Similar Tracks combines visible providers before listing filters, sorting and pagination.
+Sonic tracks replacements in the separate analysis database. Sonos Cloud Queue now
+has a dedicated module. Windows offline analysis avoids importing POSIX-only helpers.
+
 Published versions use Git tags and matching container/add-on versions; they do not
 require new branches. Temporary development branches are merged into `main` after
 validation. GitHub's default branch and local tracking/comparison base must be `main`.
 Pushes to `main` publish a validation-tested `edge` image. For a numbered release,
-dispatch `publish-personal-image.yml` on the exact release commit/tag with the explicit
-version (for example `2.10.6.dev1`), verify ARM64 publication, and only then update the
+push the validated personal version tag to trigger
+`publish-personal-image.yml`, verify ARM64 publication, and only then update the
 add-on catalog. Never overwrite a numbered release tag to deliver new code.
 
 The personal ARM64 image is published as:
 
 ```text
-ghcr.io/rpmlourenco/server:2.10.16.dev1
+ghcr.io/rpmlourenco/server:2.11.3.dev1
 ```
 
 ## Design principles
@@ -224,8 +231,8 @@ Repeated parsing of the same candidate path is also avoided.
 
 ```text
 music_assistant/providers/filesystem_local/__init__.py
-tests/providers/filesystem/test_nfo_resolution.py
-tests/providers/filesystem/test_artist_path.py
+tests/providers/filesystem_local/test_nfo_resolution.py
+tests/providers/filesystem_local/test_artist_path.py
 ```
 
 ## 5. Prevent album refresh from selecting a different album
@@ -331,6 +338,7 @@ The implementation:
 ### Files
 
 ```text
+music_assistant/providers/sonos/cloud_queue.py
 music_assistant/providers/sonos/const.py
 music_assistant/providers/sonos/player.py
 music_assistant/providers/sonos/provider.py
@@ -541,7 +549,7 @@ fork.
 `Dockerfile.personal` starts from the exact official stable image:
 
 ```dockerfile
-ARG UPSTREAM_VERSION=2.10.16
+ARG UPSTREAM_VERSION=2.11.3
 FROM ghcr.io/music-assistant/server:${UPSTREAM_VERSION}
 ```
 
@@ -596,7 +604,7 @@ ghcr.io/rpmlourenco/server:<personal-version>
 
 ## Current modified production files
 
-Relative to official 2.10.16, the current fork modifies these runtime files:
+Relative to official 2.11.3, the current fork modifies these runtime files:
 
 ```text
 music_assistant/constants.py
@@ -611,12 +619,13 @@ music_assistant/controllers/streams/smart_fades/models.py
 music_assistant/controllers/streams/strings.json
 music_assistant/helpers/audio_analysis_sidecar.py
 music_assistant/helpers/offline_audio_analysis.py
+music_assistant/helpers/process.py
+music_assistant/helpers/security.py
 music_assistant/helpers/tags.py
 music_assistant/models/__init__.py
 music_assistant/models/audio_analysis.py
 music_assistant/providers/audio_analysis_versions.py
 music_assistant/providers/filesystem_local/__init__.py
-music_assistant/providers/lastfm_recommendations/__init__.py
 music_assistant/providers/lastfm_recommendations/parsers.py
 music_assistant/providers/loudness_analysis/provider.py
 music_assistant/providers/smart_fades/helpers.py
@@ -625,6 +634,7 @@ music_assistant/providers/sonic_analysis/__init__.py
 music_assistant/providers/sonic_similarity/clap_index.py
 music_assistant/providers/sonic_similarity/provider.py
 music_assistant/providers/sonic_similarity/strings.json
+music_assistant/providers/sonos/cloud_queue.py
 music_assistant/providers/sonos/const.py
 music_assistant/providers/sonos/player.py
 music_assistant/providers/sonos/provider.py

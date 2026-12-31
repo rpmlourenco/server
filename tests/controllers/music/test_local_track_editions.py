@@ -234,7 +234,7 @@ class LocalEditionTests(unittest.IsolatedAsyncioTestCase):
         }
         mass = MagicMock()
         assert await TracksController(mass)._confirm_library_candidate(first, second)
-        mass.get_provider.assert_not_called()
+        mass.get_provider.return_value.get_track.assert_not_called()
 
     def test_tag_formats_keep_recording_and_release_track_distinct(self) -> None:
         """FLAC, APEv2, MP3 and M4A use their respective MusicBrainz conventions."""

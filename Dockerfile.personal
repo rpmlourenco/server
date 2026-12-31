@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG UPSTREAM_VERSION=2.10.16
+ARG UPSTREAM_VERSION=2.11.3
 FROM ghcr.io/music-assistant/server:${UPSTREAM_VERSION}
 
 ARG PERSONAL_VERSION
@@ -13,6 +13,8 @@ COPY music_assistant/controllers/player_queues/controller.py /tmp/ma-sonos-patch
 COPY music_assistant/controllers/music/media/playlists.py /tmp/ma-sonos-patch/controllers/music/media/playlists.py
 COPY music_assistant/controllers/music/media/tracks.py /tmp/ma-sonos-patch/controllers/music/media/tracks.py
 COPY music_assistant/helpers/tags.py /tmp/ma-sonos-patch/helpers/tags.py
+COPY music_assistant/helpers/process.py /tmp/ma-sonos-patch/helpers/process.py
+COPY music_assistant/helpers/security.py /tmp/ma-sonos-patch/helpers/security.py
 COPY music_assistant/controllers/streams/audio_analysis.py /tmp/ma-sonos-patch/controllers/streams/audio_analysis.py
 COPY music_assistant/constants.py /tmp/ma-sonos-patch/constants.py
 COPY music_assistant/controllers/streams/controller.py /tmp/ma-sonos-patch/controllers/streams/controller.py
@@ -34,6 +36,7 @@ COPY music_assistant/providers/filesystem_local/__init__.py /tmp/ma-sonos-patch/
 COPY music_assistant/providers/sonos/const.py /tmp/ma-sonos-patch/providers/sonos/const.py
 COPY music_assistant/providers/sonos/player.py /tmp/ma-sonos-patch/providers/sonos/player.py
 COPY music_assistant/providers/sonos/provider.py /tmp/ma-sonos-patch/providers/sonos/provider.py
+COPY music_assistant/providers/sonos/cloud_queue.py /tmp/ma-sonos-patch/providers/sonos/cloud_queue.py
 COPY music_assistant/providers/sonos/strings.json /tmp/ma-sonos-patch/providers/sonos/strings.json
 COPY music_assistant/providers/lastfm_recommendations/__init__.py /tmp/ma-sonos-patch/providers/lastfm_recommendations/__init__.py
 COPY music_assistant/providers/lastfm_recommendations/parsers.py /tmp/ma-sonos-patch/providers/lastfm_recommendations/parsers.py
@@ -50,10 +53,13 @@ RUN set -eu; \
     install -m 644 /tmp/ma-sonos-patch/controllers/music/media/playlists.py "${SITE_PACKAGES}/music_assistant/controllers/music/media/playlists.py"; \
     install -m 644 /tmp/ma-sonos-patch/controllers/music/media/tracks.py "${SITE_PACKAGES}/music_assistant/controllers/music/media/tracks.py"; \
     install -m 644 /tmp/ma-sonos-patch/helpers/tags.py "${SITE_PACKAGES}/music_assistant/helpers/tags.py"; \
+    install -m 644 /tmp/ma-sonos-patch/helpers/process.py "${SITE_PACKAGES}/music_assistant/helpers/process.py"; \
+    install -m 644 /tmp/ma-sonos-patch/helpers/security.py "${SITE_PACKAGES}/music_assistant/helpers/security.py"; \
     install -m 644 /tmp/ma-sonos-patch/providers/filesystem_local/__init__.py "${SITE_PACKAGES}/music_assistant/providers/filesystem_local/__init__.py"; \
     install -m 644 /tmp/ma-sonos-patch/providers/sonos/const.py "${SITE_PACKAGES}/music_assistant/providers/sonos/const.py"; \
     install -m 644 /tmp/ma-sonos-patch/providers/sonos/player.py "${SITE_PACKAGES}/music_assistant/providers/sonos/player.py"; \
     install -m 644 /tmp/ma-sonos-patch/providers/sonos/provider.py "${SITE_PACKAGES}/music_assistant/providers/sonos/provider.py"; \
+    install -m 644 /tmp/ma-sonos-patch/providers/sonos/cloud_queue.py "${SITE_PACKAGES}/music_assistant/providers/sonos/cloud_queue.py"; \
     install -m 644 /tmp/ma-sonos-patch/providers/sonos/strings.json "${SITE_PACKAGES}/music_assistant/providers/sonos/strings.json"; \
     install -m 644 /tmp/ma-sonos-patch/providers/lastfm_recommendations/__init__.py "${SITE_PACKAGES}/music_assistant/providers/lastfm_recommendations/__init__.py"; \
     install -m 644 /tmp/ma-sonos-patch/providers/lastfm_recommendations/parsers.py "${SITE_PACKAGES}/music_assistant/providers/lastfm_recommendations/parsers.py"; \

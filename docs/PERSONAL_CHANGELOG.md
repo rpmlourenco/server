@@ -1,5 +1,18 @@
 # Personal Music Assistant changelog
 
+## 2.11.3.dev1
+
+- Integrate stable 2.11.3, including playlist migration, private playlists,
+  remaster preferences and improvements to Sonos, AirPlay and Spotify.
+- Keep edition-aware local imports and album refresh checks with source visibility
+  and title/artist validation. Use the upstream release-track parser.
+- Merge similar tracks before pagination and keep single additions synchronous
+  with the requesting user's permissions.
+- Adapt Sonic reconciliation to the dedicated analysis database, preserve FLAC
+  sidecars, offline CPU/CUDA analysis and complete scans, and route both Sonos
+  artwork paths through the optional HTTPS endpoint.
+- Guest accounts lose playback control. Alexa users should migrate to Alexa Devices.
+
 ## 2.10.16.dev1
 
 - Integrate the official Music Assistant 2.10.16 security patch, and build from

@@ -4,8 +4,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
-from music_assistant.providers.ard_audiothek import SUPPORTED_FEATURES, ARDAudiothek
-from music_assistant.providers.ard_audiothek.database_queries import show_length_query
+from music_assistant.providers.ard_audiothek import (
+    SUPPORTED_FEATURES,
+    ARDAudiothek,
+    _parse_podcast_episode,
+)
 
 
 def _episode(core_id: str, publish_date: str) -> dict[str, Any]:
@@ -29,13 +32,13 @@ def _provider(episodes: list[dict[str, Any]]) -> ARDAudiothek:
         "INFO" if key == "log_level" else default
     )
     provider = ARDAudiothek(Mock(), Mock(domain="ard_audiothek"), config, SUPPORTED_FEATURES)
+    provider.mass.cache.get = AsyncMock(return_value=None)  # type: ignore[method-assign]
+    provider.mass.cache.set = AsyncMock()  # type: ignore[method-assign]
 
     async def _execute(query: Any) -> dict[str, Any]:
-        if query is show_length_query:
-            return {"show": {"items": {"totalCount": len(episodes)}}}
         offset = query.variable_values["offset"]
         page = episodes[offset : offset + query.variable_values["first"]]
-        return {"show": {"title": "My Show", "items": {"nodes": page}}}
+        return {"show": {"title": "My Show", "items": {"totalCount": len(episodes), "nodes": page}}}
 
     session = Mock(execute=AsyncMock(side_effect=_execute))
     client = Mock(__aenter__=AsyncMock(return_value=session), __aexit__=AsyncMock())
@@ -107,3 +110,18 @@ async def test_episodes_are_ranked_across_every_page() -> None:
         "e0599": 1,
         "e0000": 600,
     }
+
+
+def test_episode_gets_the_publish_date() -> None:
+    """The publish date of an episode becomes its release date."""
+    episode = _parse_podcast_episode(
+        "ard_audiothek",
+        "ard_audiothek--test",
+        _episode("c", "2026-08-31T18:00:00+02:00"),
+        "show-1",
+        "My Show",
+        1,
+        (False, 0),
+    )
+
+    assert episode.metadata.release_date == datetime(2026, 8, 31, 16, tzinfo=UTC)

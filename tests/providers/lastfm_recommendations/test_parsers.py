@@ -131,6 +131,7 @@ async def test_streaming_resolution_path_is_preserved(mass_mock: Mock) -> None:
     provider.instance_id = "spotify--test"
     provider.is_streaming_provider = True
     provider.supported_features = {ProviderFeature.LIBRARY_TRACKS}
+    mass_mock.metadata.musicbrainz = None
     mass_mock.music.providers = [provider]
     mass_mock.music.tracks.search = AsyncMock(return_value=[])
 

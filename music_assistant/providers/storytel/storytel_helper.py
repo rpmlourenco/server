@@ -30,6 +30,7 @@ from music_assistant_models.errors import (
     LoginFailed,
     MediaNotFoundError,
     ProviderUnavailableError,
+    RateLimited,
     UnplayableMediaError,
     UnsupportedFeaturedException,
 )
@@ -48,6 +49,10 @@ from music_assistant_models.media_items import (
 from music_assistant_models.streamdetails import StreamDetails
 from yarl import URL
 
+from music_assistant.constants import DEFAULT_AUDIOBOOK_PODCAST_GENRE
+from music_assistant.helpers.podcast_parsers import get_publisher_number
+from music_assistant.helpers.throttle_retry import ThrottlerManager, parse_retry_after
+
 from .constants import (
     API_DEFAULT_RESOURCE_VERSION,
     API_ENCRYPTION_IV,
@@ -58,6 +63,9 @@ from .constants import (
     API_HEADER_CONTENT_TYPE_SEARCH,
     API_HEADER_STORYTEL_MEDIA_ACCEPT,
     API_HEADER_STORYTEL_MEDIA_FORMATS,
+    API_RATE_LIMIT,
+    API_RATE_LIMIT_BACKOFF,
+    API_RATE_PERIOD,
     URL_BOOKMARK_GET,
     URL_BOOKMARK_SET,
     URL_CONSUMABLE_DETAILS,
@@ -134,6 +142,7 @@ class StorytelHelper:
         self._resource_version: str | None = None
         self._revalidate_lock = Lock()
         self.logger = logger or logging.getLogger("storytel_helper")
+        self.throttler = ThrottlerManager(rate_limit=API_RATE_LIMIT, period=API_RATE_PERIOD)
 
     @property
     def authorized(self) -> bool:
@@ -192,6 +201,7 @@ class StorytelHelper:
         """Build the standard API headers used for Storytel requests."""
         headers: dict[str, str] = {
             "Accept": "application/json",
+            # TODO: check whether this can use MASS_USER_AGENT
             "User-Agent": "MusicAssistant-Storytel/1.0",
         }
         if self._auth:
@@ -202,6 +212,12 @@ class StorytelHelper:
         """Raise a provider exception for non-success Storytel responses."""
         if 200 <= resp.status < 300:
             return
+        retry_after = parse_retry_after(resp.headers.get("Retry-After"))
+        if resp.status == 429:
+            retry_after = retry_after or API_RATE_LIMIT_BACKOFF
+        if retry_after:
+            # the wait holds for every request of this account, not only this one
+            self.throttler.set_cooldown(retry_after)
         try:
             resp_json = await resp.json()
             resp_message = resp_json.get("message") or ""
@@ -502,7 +518,6 @@ class StorytelHelper:
                     provider_instance=self.provider_id,
                 )
             },
-            favorite=False,
             total_episodes=episode_count,
         )
 
@@ -516,8 +531,7 @@ class StorytelHelper:
         if language:
             podcast.metadata.languages = UniqueList([language])
         genre = list_metadata.get("genre") or ""
-        if genre:
-            podcast.metadata.genres = {genre}
+        podcast.metadata.genres = {genre} if genre else {DEFAULT_AUDIOBOOK_PODCAST_GENRE}
         podcast.metadata.performers = set(hosts)
         latest_episode_date_text = (list_metadata.get("followingInfo") or {}).get(
             "newestItemReleaseDate"
@@ -802,6 +816,7 @@ class StorytelHelper:
                 folder_item_id=f"{self.provider_id}_recommendations",
                 folder_name="Recommended for You",
                 translation_key="recommended_for_you",
+                enabled_by_default=True,
             ):
                 folders.append(folder)
 
@@ -821,6 +836,7 @@ class StorytelHelper:
                 folder_item_id=f"{self.provider_id}_podcast_recommendations",
                 folder_name="Recommended Podcasts",
                 translation_key="recommended_podcasts",
+                enabled_by_default=False,
             ):
                 folders.append(folder)
 
@@ -837,13 +853,16 @@ class StorytelHelper:
             headers = self.headers_api()
             headers[API_HEADER_STORYTEL_MEDIA_ACCEPT] = API_HEADER_STORYTEL_MEDIA_FORMATS
 
-            async with self.session.get(stream_info_url, headers=headers) as stream_info_response:
+            async with (
+                self.throttler.acquire(),
+                self.session.get(stream_info_url, headers=headers) as stream_info_response,
+            ):
                 await self.raise_for_status(stream_info_response)
                 response = await stream_info_response.json()
                 stream_url = (response.get("result") or {}).get("signedUrl") or ""
                 if stream_url == "":
                     self.logger.error("No signed URL returned for %s", item_id)
-                    raise MediaNotFoundError("No signed URL returned")
+                    raise MediaNotFoundError("No signed URL returned")  # noqa: TRY301 - re-raised by except below
                 headers.pop("authorization", None)
                 headers["range"] = "bytes=0-1"
                 current_stream_url = URL(stream_url, encoded=True)
@@ -875,7 +894,9 @@ class StorytelHelper:
                         resolved_stream_url = str(current_stream_url)
                         break
                 else:
-                    raise UnplayableMediaError("Too many redirects while resolving Storytel stream")
+                    raise UnplayableMediaError(  # noqa: TRY301 - re-raised by except below
+                        "Too many redirects while resolving Storytel stream"
+                    )
         except (
             ClientError,
             ConnectionError,
@@ -893,7 +914,7 @@ class StorytelHelper:
             raise UnplayableMediaError(f"Failed to fetch stream details: {err}") from err
 
         mass_content_type: ContentType | None = parse_content_type(content_type)
-        content_duration_seconds: int = int(
+        content_duration_seconds: float = int(
             float(stream_headers.get("x-amz-meta-x-durationseconds", 0))
         )
         if content_duration_seconds == 0:
@@ -927,7 +948,7 @@ class StorytelHelper:
         json_data: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """
-        Perform a Storytel API request and return the parsed JSON response body.
+        Perform a Storytel API request within the rate limit and return the parsed JSON body.
 
         :param method: the HTTP method to use, e.g. "GET" or "POST".
         :param url: the request URL.
@@ -936,9 +957,14 @@ class StorytelHelper:
         """
         safe_url = self._redact_url_query(url)
         try:
-            async with self.session.request(method, url, headers=headers, json=json_data) as resp:
+            async with (
+                self.throttler.acquire(),
+                self.session.request(method, url, headers=headers, json=json_data) as resp,
+            ):
                 await self.raise_for_status(resp)
                 return cast("dict[str, Any]", await resp.json())
+        except RateLimited as err:
+            raise ProviderUnavailableError(f"Storytel asked to wait: {err}") from err
         except (ClientError, ConnectionError, TimeoutError) as err:
             self.logger.error("Storytel request %s %s failed: %s", method, safe_url, err)
             raise ProviderUnavailableError(f"Storytel request to {safe_url} failed: {err}") from err
@@ -976,6 +1002,7 @@ class StorytelHelper:
         *,
         block_id_prefixes: tuple[str, ...],
         folder_item_id: str,
+        enabled_by_default: bool,
         folder_name: str | None = None,
         translation_key: str | None = None,
     ) -> RecommendationFolder | None:
@@ -1030,6 +1057,7 @@ class StorytelHelper:
             icon="mdi-star-circle-outline",
             name=(folder_name or str(block.get("title") or "Recommendations")).strip(),
             translation_key=translation_key,
+            enabled_by_default=enabled_by_default,
         )
         folder.items.extend(parsed_items)
         return folder
@@ -1208,6 +1236,7 @@ class StorytelHelper:
             name=title,
             duration=duration_seconds,
             position=0,
+            episode_number=get_publisher_number(episode_number),
             provider_mappings={
                 ProviderMapping(
                     item_id=consumable_id,
@@ -1242,7 +1271,6 @@ class StorytelHelper:
                 )
             },
             publisher=publisher,
-            favorite=False,
         )
         chapters = await self._fetch_chapters(consumable_id=consumable_id)
         chapters_list = self._parse_chapters(chapters)
@@ -1303,7 +1331,6 @@ class StorytelHelper:
                     provider_instance=self.provider_id,
                 )
             },
-            favorite=False,
         )
         if authors:
             media_item.authors.set(authors)
@@ -1343,6 +1370,7 @@ class StorytelHelper:
                 )
             },
         )
+        podcast.metadata.genres = {DEFAULT_AUDIOBOOK_PODCAST_GENRE}
         cover_url = (
             (item_data.get("cover") or {}).get("url")
             if isinstance(item_data.get("cover"), dict)
